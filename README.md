@@ -84,7 +84,7 @@ stateDiagram-v2
 | Package | Purpose |
 |---|---|
 | `money` | `Money` as `int64` cents; strict parsing of `"12.50"` strings. No floats. |
-| `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine. |
+| `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine, exact RTP. |
 | `fair` | Server seed generation, SHA-256 commitment, HMAC-SHA256 trap derivation with rejection sampling. |
 | `wallet` | External wallet interface and a thread-safe in-memory fake with fault injection (timeouts before or after applying an operation). |
 | `service` | `StartRound`, `Pick`, `CashOut` and `Recover` on PostgreSQL with daily partitions. |
