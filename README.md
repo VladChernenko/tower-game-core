@@ -16,23 +16,55 @@ seed and a client seed, and can be checked after the round with `cmd/verify`.
 
 ## Architecture
 
+Packages and what they provide:
+
 ```mermaid
-flowchart TD
-    CLI[cmd/verify] --> FAIR[fair]
-    FAIR --> GAME[game]
-    GAME --> MONEY[money]
-    WALLET[wallet] --> MONEY
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TB
+    subgraph CLI["cmd/verify"]
+        V["prints traps of a round"]
+    end
 
-    SVC[service] -.-> FAIR
-    SVC -.-> GAME
-    SVC -.-> WALLET
-    SVC -.-> PG[(PostgreSQL)]
+    subgraph FAIR["fair"]
+        F1["NewServerSeed"]
+        F2["HashServerSeed (SHA-256)"]
+        F3["Traps (HMAC-SHA256)"]
+    end
 
-    classDef planned stroke-dasharray: 5 5
-    class SVC,PG planned
+    subgraph GAME["game"]
+        G1["EASY / MEDIUM / HARD"]
+        G2["MultiplierAfter, Payout"]
+        G3["Round: Pick, CashOut"]
+    end
+
+    subgraph WALLET["wallet"]
+        W1["Wallet interface"]
+        W2["Fake: idempotent by txID"]
+        W3["FailNext: injected timeouts"]
+    end
+
+    subgraph MONEY["money"]
+        M1["Money in integer cents"]
+    end
+
+    CLI --> FAIR --> GAME --> MONEY
+    WALLET --> MONEY
 ```
 
-Dashed boxes and arrows are not implemented yet.
+How a round will use them (dashed parts are not implemented yet):
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+    P(["Player"]) -.-> S["service"]
+    S -.->|"seeds, traps"| FAIR["fair"]
+    S -.->|"rules, payout"| GAME["game"]
+    S -.->|"debit, credit"| WALLET["wallet"]
+    S -.->|"rounds"| PG[("PostgreSQL")]
+
+    classDef todo stroke-dasharray: 5 5
+    class S,PG todo
+```
 
 ## Packages
 
