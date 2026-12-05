@@ -16,23 +16,55 @@ seed and a client seed, and can be checked after the round with `cmd/verify`.
 
 ## Architecture
 
+Packages and what they provide:
+
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TB
+    subgraph CLI["cmd/verify"]
+        V["prints traps of a round"]
+    end
+
+    subgraph FAIR["fair"]
+        F1["NewServerSeed"]
+        F2["HashServerSeed (SHA-256)"]
+        F3["Traps (HMAC-SHA256)"]
+    end
+
+    subgraph GAME["game"]
+        G1["EASY / MEDIUM / HARD"]
+        G2["MultiplierAfter, Payout"]
+        G3["Round: Pick, CashOut"]
+    end
+
+    subgraph WALLET["wallet"]
+        W1["Wallet interface"]
+        W2["Fake: idempotent by txID"]
+        W3["FailNext: injected timeouts"]
+    end
+
+    subgraph MONEY["money"]
+        M1["Money in integer cents"]
+    end
+
+    CLI --> FAIR --> GAME --> MONEY
+    WALLET --> MONEY
+```
+
+How a round will use them (dashed parts are not implemented yet):
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
 flowchart LR
     P(["Player"]) -.-> S["service"]
-    CLI["cmd/verify"] -->|"traps"| FAIR
     S -.->|"seeds, traps"| FAIR["fair"]
     S -.->|"rules, payout"| GAME["game"]
     S -.->|"debit, credit"| WALLET["wallet"]
     S -.->|"rounds"| PG[("PostgreSQL")]
-    FAIR -->|"difficulty"| GAME
-    GAME -->|"amounts"| MONEY["money"]
-    WALLET -->|"amounts"| MONEY
 
     classDef todo stroke-dasharray: 5 5
-    class P,S,PG todo
+    class S,PG todo
 ```
-
-Dashed parts are not implemented yet.
 
 ## Packages
 
