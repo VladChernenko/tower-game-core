@@ -1,13 +1,18 @@
 # tower-game-core
 
-Core of the **Tower** game as a Go library: a provably fair multi-step game,
-money moving through an external wallet, and rounds stored in a
-time-partitioned PostgreSQL table. No HTTP, no UI.
+Go library implementing the Tower game: the player places a bet and climbs a
+10-level tower, picking one tile per level. One tile on each level is a trap.
+Every safe pick raises the multiplier, the player can cash out at any point
+after the first level, and hitting a trap loses the bet.
 
-The player bets and climbs a 10-level tower. Each level has one trap among
-4 / 3 / 2 tiles (`EASY` / `MEDIUM` / `HARD`). A safe tile raises the multiplier,
-the trap loses the bet, the player may cash out after at least one safe level,
-and clearing level 10 cashes out automatically.
+| Difficulty | Tiles per level |
+|---|---|
+| `EASY` | 4 |
+| `MEDIUM` | 3 |
+| `HARD` | 2 |
+
+Trap positions are provably fair: they are derived from a committed server
+seed and a client seed, and can be checked after the round with `cmd/verify`.
 
 ## Architecture
 
