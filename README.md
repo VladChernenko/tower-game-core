@@ -18,18 +18,21 @@ seed and a client seed, and can be checked after the round with `cmd/verify`.
 
 ```mermaid
 flowchart TD
-    CLI["cmd/verify<br/>trap verifier CLI"] --> FAIR
-    GAME["game<br/>rules, multipliers, payouts"] --> MONEY["money<br/>amounts in integer cents"]
-    FAIR["fair<br/>seeds, hash, trap derivation"] --> GAME
+    CLI[cmd/verify] --> FAIR[fair]
+    FAIR --> GAME[game]
+    GAME --> MONEY[money]
+    WALLET[wallet] --> MONEY
 
-    SVC["service (planned)<br/>StartRound / Pick / CashOut"] -.-> GAME
-    SVC -.-> FAIR
-    WALLET["wallet<br/>interface + in-memory fake"] --> MONEY
+    SVC[service] -.-> FAIR
+    SVC -.-> GAME
     SVC -.-> WALLET
-    SVC -.-> PG[("PostgreSQL 15+ (planned)<br/>daily partitions")]
+    SVC -.-> PG[(PostgreSQL)]
+
+    classDef planned stroke-dasharray: 5 5
+    class SVC,PG planned
 ```
 
-Solid arrows are implemented, dashed ones are planned.
+Dashed boxes and arrows are not implemented yet.
 
 ## Packages
 
