@@ -24,7 +24,8 @@ flowchart TD
 
     SVC["service (planned)<br/>StartRound / Pick / CashOut"] -.-> GAME
     SVC -.-> FAIR
-    SVC -.-> WALLET["wallet (planned)<br/>interface + in-memory fake"]
+    WALLET["wallet<br/>interface + in-memory fake"] --> MONEY
+    SVC -.-> WALLET
     SVC -.-> PG[("PostgreSQL 15+ (planned)<br/>daily partitions")]
 ```
 
@@ -37,6 +38,7 @@ Solid arrows are implemented, dashed ones are planned.
 | `money` | `Money` as `int64` cents; strict parsing of `"12.50"` strings. No floats. |
 | `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine. |
 | `fair` | Server seed generation, SHA-256 commitment, HMAC-SHA256 trap derivation with rejection sampling. |
+| `wallet` | External wallet interface and a thread-safe in-memory fake with fault injection (timeouts before or after applying an operation). |
 | `cmd/verify` | Prints the trap positions of a round so anyone can verify it. |
 
 ## Usage
