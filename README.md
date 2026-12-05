@@ -51,19 +51,32 @@ flowchart TB
     WALLET --> MONEY
 ```
 
-How a round will use them (dashed parts are not implemented yet):
+How a round uses them:
 
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-    P(["Player"]) -.-> S["service"]
-    S -.->|"seeds, traps"| FAIR["fair"]
-    S -.->|"rules, payout"| GAME["game"]
-    S -.->|"debit, credit"| WALLET["wallet"]
-    S -.->|"rounds"| PG[("PostgreSQL")]
+    P(["Player"]) --> S["service"]
+    S -->|"seeds, traps"| FAIR["fair"]
+    S -->|"rules, payout"| GAME["game"]
+    S -->|"debit, credit"| WALLET["wallet"]
+    S -->|"rounds"| PG[("PostgreSQL")]
+```
 
-    classDef todo stroke-dasharray: 5 5
-    class S,PG todo
+Round lifecycle. Every state is stored before the wallet is called, so a
+timeout or a crash always leaves a round that says what to do next:
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_DEBIT
+    PENDING_DEBIT --> ACTIVE: debit ok
+    PENDING_DEBIT --> REJECTED: no funds
+    PENDING_DEBIT --> CANCELLING: debit unknown
+    CANCELLING --> CANCELLED: rollback ok
+    ACTIVE --> ACTIVE: safe pick
+    ACTIVE --> LOST: trap
+    ACTIVE --> PENDING_CREDIT: cash out
+    PENDING_CREDIT --> CASHED_OUT: credit ok
 ```
 
 ## Packages
@@ -74,15 +87,20 @@ flowchart LR
 | `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine. |
 | `fair` | Server seed generation, SHA-256 commitment, HMAC-SHA256 trap derivation with rejection sampling. |
 | `wallet` | External wallet interface and a thread-safe in-memory fake with fault injection (timeouts before or after applying an operation). |
+| `service` | `StartRound`, `Pick`, `CashOut` and `Recover` on PostgreSQL with daily partitions. |
 | `cmd/verify` | Prints the trap positions of a round so anyone can verify it. |
 
 ## Usage
 
-Run all tests (with the race detector):
+Run all tests with the race detector. Integration tests start PostgreSQL 16
+in Docker via Testcontainers, so Docker must be running:
 
 ```sh
-go test -race ./...
+make test   # go test -race ./...
 ```
+
+To use an existing database instead, set
+`TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db?sslmode=disable`.
 
 Verify a finished round:
 
@@ -91,4 +109,4 @@ go run ./cmd/verify --server-seed <hex> --client-seed <s> --difficulty EASY
 # [2,1,1,3,2,1,0,0,2,1]
 ```
 
-Requires Go 1.24+.
+Requires Go 1.26+ and Docker.
