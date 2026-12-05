@@ -16,43 +16,6 @@ seed and a client seed, and can be checked after the round with `cmd/verify`.
 
 ## Architecture
 
-Packages and what they provide:
-
-```mermaid
-%%{init: {"flowchart": {"htmlLabels": false}}}%%
-flowchart TB
-    subgraph CLI["cmd/verify"]
-        V["prints traps of a round"]
-    end
-
-    subgraph FAIR["fair"]
-        F1["NewServerSeed"]
-        F2["HashServerSeed (SHA-256)"]
-        F3["Traps (HMAC-SHA256)"]
-    end
-
-    subgraph GAME["game"]
-        G1["EASY / MEDIUM / HARD"]
-        G2["MultiplierAfter, Payout"]
-        G3["Round: Pick, CashOut"]
-    end
-
-    subgraph WALLET["wallet"]
-        W1["Wallet interface"]
-        W2["Fake: idempotent by txID"]
-        W3["FailNext: injected timeouts"]
-    end
-
-    subgraph MONEY["money"]
-        M1["Money in integer cents"]
-    end
-
-    CLI --> FAIR --> GAME --> MONEY
-    WALLET --> MONEY
-```
-
-How a round uses them:
-
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": false}}}%%
 flowchart LR
@@ -63,8 +26,17 @@ flowchart LR
     S -->|"rounds"| PG[("PostgreSQL")]
 ```
 
-Round lifecycle. Every state is stored before the wallet is called, so a
-timeout or a crash always leaves a round that says what to do next:
+| Package | Purpose |
+|---|---|
+| `service` | `StartRound`, `Pick`, `CashOut` and `Recover` on PostgreSQL with daily partitions. |
+| `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine, exact RTP. |
+| `fair` | Server seed generation, SHA-256 commitment, HMAC-SHA256 trap derivation with rejection sampling. |
+| `wallet` | External wallet interface and a thread-safe in-memory fake with fault injection. |
+| `money` | `Money` as `int64` cents; strict parsing of `"12.50"` strings. |
+| `cmd/verify` | Prints the trap positions of a round so anyone can verify it. |
+
+Every round state is stored before the wallet is called, so a timeout or a
+crash always leaves a round that says what to do next:
 
 ```mermaid
 stateDiagram-v2
@@ -79,28 +51,22 @@ stateDiagram-v2
     PENDING_CREDIT --> CASHED_OUT: credit ok
 ```
 
-## Packages
-
-| Package | Purpose |
-|---|---|
-| `money` | `Money` as `int64` cents; strict parsing of `"12.50"` strings. No floats. |
-| `game` | Difficulties, bet limits, exact integer multipliers, payouts, pure round state machine, exact RTP. |
-| `fair` | Server seed generation, SHA-256 commitment, HMAC-SHA256 trap derivation with rejection sampling. |
-| `wallet` | External wallet interface and a thread-safe in-memory fake with fault injection (timeouts before or after applying an operation). |
-| `service` | `StartRound`, `Pick`, `CashOut` and `Recover` on PostgreSQL with daily partitions. |
-| `cmd/verify` | Prints the trap positions of a round so anyone can verify it. |
+Design decisions, partition maintenance and the RTP table are in
+[NOTES.md](NOTES.md).
 
 ## Usage
 
-Run all tests with the race detector. Integration tests start PostgreSQL 16
-in Docker via Testcontainers, so Docker must be running:
+```go
+db, _ := pgxpool.New(ctx, dsn)
+_ = service.Migrate(ctx, db)
+_ = service.EnsurePartitions(ctx, db, time.Now(), time.Now().AddDate(0, 0, 7))
 
-```sh
-make test   # go test -race ./...
+svc := service.New(db, myWallet) // any wallet.Wallet implementation
+
+round, err := svc.StartRound(ctx, "alice", "request-1", money.MustParse("10.00"), game.Hard, "alice-seed")
+round, err = svc.Pick(ctx, "alice", round.ID, 0)
+round, err = svc.CashOut(ctx, "alice", round.ID)
 ```
-
-To use an existing database instead, set
-`TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db?sslmode=disable`.
 
 Verify a finished round:
 
@@ -109,4 +75,14 @@ go run ./cmd/verify --server-seed <hex> --client-seed <s> --difficulty EASY
 # [2,1,1,3,2,1,0,0,2,1]
 ```
 
-Requires Go 1.26+ and Docker.
+## Tests
+
+Requires Go 1.26+ and Docker. Integration tests start PostgreSQL 16 via
+Testcontainers:
+
+```sh
+make test   # go test -race ./...
+```
+
+To use an existing database instead, set
+`TEST_DATABASE_URL=postgres://user:pass@localhost:5432/db?sslmode=disable`.
